@@ -19,6 +19,34 @@
 #include "vcompute_impl.h"
 #include "vcommon.h"
 
+def_EHelper(vscmul) {
+  COMPLEX_FIXED(COMPLEX_MUL)
+}
+
+def_EHelper(vscmulcj) {
+  COMPLEX_FIXED(COMPLEX_MUL_CONJ)
+}
+
+def_EHelper(vscmacc) {
+  COMPLEX_FIXED(COMPLEX_MACC)
+}
+
+def_EHelper(vscmacccj) {
+  COMPLEX_FIXED(COMPLEX_MACC_CONJ)
+}
+
+def_EHelper(vscaddconj) {
+  COMPLEX_FIXED(COMPLEX_ADD_CONJ)
+}
+
+def_EHelper(vscaddrq) {
+  COMPLEX_FIXED(COMPLEX_ADD_RQ)
+}
+
+def_EHelper(vscaddrtq) {
+  COMPLEX_FIXED(COMPLEX_ADD_RTQ)
+}
+
 def_EHelper(vadd) {
   ARITH(ADD, SIGNED)
 }

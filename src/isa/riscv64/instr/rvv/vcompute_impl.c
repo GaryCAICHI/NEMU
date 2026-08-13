@@ -214,6 +214,23 @@ static inline void update_vcsr() {
   vcsr->val = (vxrm->val) << 1 | vxsat->val;
 }
 
+static inline int16_t complex_sat_i16(int64_t value, bool *sat) {
+  if (value > INT16_MAX) {
+    *sat = true;
+    return INT16_MAX;
+  }
+  if (value < INT16_MIN) {
+    *sat = true;
+    return INT16_MIN;
+  }
+  return (int16_t)value;
+}
+
+static inline int16_t complex_round_sat_q15(int64_t value, bool *sat) {
+  INT_ROUNDING(value, vxrm->val, 15);
+  return complex_sat_i16(value >> 15, sat);
+}
+
 static inline void reverse_byte_bits(uint64_t *val) {
   uint64_t tmp = *val;
   tmp = ((tmp & 0xaaaaaaaaaaaaaaaaLLU) >> 1) | ((tmp & 0x5555555555555555LLU) << 1);
@@ -450,6 +467,104 @@ void vector_slide_check(Decode *s, bool is_over) {
       longjmp_exception(EX_II);
     }
   }
+}
+
+void complex_fixed_instr(int opcode, Decode *s) {
+  require_vector(true);
+  if (s->src_vmode != SRC_VV || vtype->vsew != 1) {
+    longjmp_exception(EX_II);
+  }
+  vector_vvv_check(s, true);
+  check_vstart_exception(s);
+  if (check_vstart_ignore(s)) {
+    vp_set_dirty();
+    return;
+  }
+
+  for (word_t base = vstart->val & ~1UL; base < vl->val; base += 2) {
+    rtlreg_t raw_ar, raw_ai, raw_br, raw_bi;
+    get_vreg(id_src2->reg, base, &raw_ar, vtype->vsew, vtype->vlmul, 1, 1);
+    get_vreg(id_src2->reg, base + 1, &raw_ai, vtype->vsew, vtype->vlmul, 1, 1);
+    get_vreg(id_src->reg, base, &raw_br, vtype->vsew, vtype->vlmul, 1, 1);
+    get_vreg(id_src->reg, base + 1, &raw_bi, vtype->vsew, vtype->vlmul, 1, 1);
+
+    int64_t ar = (int16_t)raw_ar;
+    int64_t ai = (int16_t)raw_ai;
+    int64_t br = (int16_t)raw_br;
+    int64_t bi = (int16_t)raw_bi;
+    int64_t result[2] = {0, 0};
+
+    switch (opcode) {
+      case COMPLEX_MUL:
+      case COMPLEX_MACC:
+        result[0] = br * ar - bi * ai;
+        result[1] = br * ai + bi * ar;
+        break;
+      case COMPLEX_MUL_CONJ:
+      case COMPLEX_MACC_CONJ:
+        result[0] = br * ar + bi * ai;
+        result[1] = -br * ai + bi * ar;
+        break;
+      case COMPLEX_ADD_CONJ:
+        result[0] = ar + br;
+        result[1] = bi - ai;
+        break;
+      case COMPLEX_ADD_RQ:
+        result[0] = br - ai;
+        result[1] = ar + bi;
+        break;
+      case COMPLEX_ADD_RTQ:
+        result[0] = ai + br;
+        result[1] = bi - ar;
+        break;
+      default:
+        Assert(0, "unsupported complex fixed-point opcode %d\n", opcode);
+    }
+
+    if (opcode == COMPLEX_MACC || opcode == COMPLEX_MACC_CONJ) {
+      rtlreg_t raw_vd;
+      get_vreg(id_dest->reg, base, &raw_vd, vtype->vsew, vtype->vlmul, 1, 1);
+      result[0] += ((int64_t)(int16_t)raw_vd) << 15;
+      get_vreg(id_dest->reg, base + 1, &raw_vd, vtype->vsew, vtype->vlmul, 1, 1);
+      result[1] += ((int64_t)(int16_t)raw_vd) << 15;
+    }
+
+    for (int component = 0; component < 2; component++) {
+      word_t idx = base + component;
+      if (idx < vstart->val || idx >= vl->val) {
+        continue;
+      }
+      if (s->vm == 0 && get_mask(0, idx) == 0) {
+        if (RVV_AGNOSTIC && vtype->vma) {
+          set_vreg(id_dest->reg, idx, (uint64_t)-1, vtype->vsew, vtype->vlmul, 1);
+        }
+        continue;
+      }
+
+      bool sat = false;
+      int16_t value;
+      if (opcode <= COMPLEX_MACC_CONJ) {
+        value = complex_round_sat_q15(result[component], &sat);
+      } else {
+        value = complex_sat_i16(result[component], &sat);
+      }
+      vxsat->val |= sat;
+      set_vreg(id_dest->reg, idx, (uint64_t)(int64_t)value,
+          vtype->vsew, vtype->vlmul, 1);
+    }
+  }
+
+  if (RVV_AGNOSTIC && vtype->vta) {
+    int vlmax = get_vlen_max(vtype->vsew, vtype->vlmul, 0);
+    for (word_t idx = vl->val; idx < vlmax; idx++) {
+      set_vreg(id_dest->reg, idx, (uint64_t)-1, vtype->vsew, vtype->vlmul, 1);
+    }
+  }
+
+  update_vcsr();
+  rtl_li(s, s0, 0);
+  vcsr_write(IDXVSTART, s0);
+  vp_set_dirty();
 }
 
 void arithmetic_instr(int opcode, int is_signed, int widening, int narrow, int dest_mask, Decode *s) {

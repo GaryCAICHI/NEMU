@@ -101,6 +101,8 @@
 
 #ifdef CONFIG_RVV
 #define VECTOR_INSTR_TERNARY(f) \
+  f(vscmul) f(vscmulcj) f(vscmacc) f(vscmacccj) \
+  f(vscaddconj) f(vscaddrq) f(vscaddrtq) \
   f(vadd) f(vsub) f(vrsub) f(vminu) f(vmin) \
   f(vmaxu) f(vmax) f(vand) f(vor) f(vxor) \
   f(vrgather) f(vrgatherei16) \

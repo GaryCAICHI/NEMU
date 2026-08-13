@@ -65,6 +65,16 @@ enum op_t {
   ANDN, BREV_V, BREV8_V, REV8_V, CLZ_V, CTZ_V, CPOP_V, ROL, ROR,
 };
 
+enum complex_fixed_op_t {
+  COMPLEX_MUL,
+  COMPLEX_MUL_CONJ,
+  COMPLEX_MACC,
+  COMPLEX_MACC_CONJ,
+  COMPLEX_ADD_CONJ,
+  COMPLEX_ADD_RQ,
+  COMPLEX_ADD_RTQ,
+};
+
 enum fp_wop_t {
   noWidening,
   vsdWidening,
@@ -77,6 +87,7 @@ enum fp_wop_t {
 void fp_set_dirty();
 void vp_set_dirty();
 void arithmetic_instr(int opcode, int is_signed, int widening, int narrow, int dest_mask, Decode *s);
+void complex_fixed_instr(int opcode, Decode *s);
 void permutaion_instr(int opcode, Decode *s);
 void floating_arithmetic_instr(int opcode, int is_signed, int widening, int dest_mask, Decode *s);
 void mask_instr(int opcode, Decode *s);
@@ -89,6 +100,7 @@ void isa_fp_rm_check(uint32_t rm);
 uint32_t isa_fp_get_frm(void);
 
 #define ARITH(opcode, is_signed) arithmetic_instr(opcode, is_signed, 0, 0, 0, s);
+#define COMPLEX_FIXED(opcode) complex_fixed_instr(opcode, s);
 #define ARITH_WIDE(opcode, is_signed) arithmetic_instr(opcode, is_signed, 1, 0, 0, s);
 #define ARITH_MASK(opcode, is_signed) arithmetic_instr(opcode, is_signed, 0, 0, 1, s);
 #define ARITH_NARROW(opcode, is_signed, narrow) arithmetic_instr(opcode, is_signed, 0, narrow, 0, s);
