@@ -6,7 +6,7 @@ LIBCHECKPOINT_MEMLAYOUT_HEADER = $(LIBCHECKPOINT_REPO)/src/checkpoint.proto
 
 ifeq ($(wildcard $(LIBCHECKPOINT_MEMLAYOUT_HEADER)),)
   $(shell git clone --depth=1 git@github.com:OpenXiangShan/LibCheckpoint.git $(LIBCHECKPOINT_REPO) 1>&2)
-  $(shell cd $(LIBCHECKPOINT_REPO) && git submodule update --init 1>&2)
+  $(shell cd $(LIBCHECKPOINT_REPO) && git -c url.git@github.com:.insteadOf=https://github.com/ submodule update --init 1>&2)
 endif
 
 libcheckpoint_bin: $(LIBCHECKPOINT_BIN)
@@ -18,4 +18,3 @@ clean-libcheckpoint:
 	$(Q)$(MAKE) -s -C $(LIBCHECKPOINT_REPO) clean
 
 .PHONY: libcheckpoint_bin clean-libcheckpoint
-
