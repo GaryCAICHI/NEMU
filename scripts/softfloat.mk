@@ -4,7 +4,7 @@ SOFTFLOAT = resource/softfloat/build/softfloat.a
 
 SOFTFLOAT_REPO_PATH = resource/softfloat/repo
 ifeq ($(wildcard $(SOFTFLOAT_REPO_PATH)/COPYING.txt),)
-  $(shell git clone --depth=1 https://github.com/ucb-bar/berkeley-softfloat-3 $(SOFTFLOAT_REPO_PATH) 1>&2)
+  $(shell git clone --depth=1 git@github.com:ucb-bar/berkeley-softfloat-3.git $(SOFTFLOAT_REPO_PATH) 1>&2)
 endif
 
 SOFTFLOAT_BUILD_PATH = $(abspath $(SOFTFLOAT_REPO_PATH)/build/Linux-x86_64-GCC)
